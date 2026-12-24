@@ -102,7 +102,7 @@ require_once __DIR__ . '/../inc/header.php';
 <?php renderFlash(); ?>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-3">
+    <div class="col-6 col-xl-3">
         <div class="card module-stat-card module-stat-blue h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-list"></i></span>
@@ -111,7 +111,7 @@ require_once __DIR__ . '/../inc/header.php';
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-6 col-xl-3">
         <div class="card module-stat-card module-stat-green h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-spinner"></i></span>
@@ -120,7 +120,7 @@ require_once __DIR__ . '/../inc/header.php';
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-6 col-xl-3">
         <div class="card module-stat-card module-stat-light h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-circle-check"></i></span>
@@ -129,7 +129,7 @@ require_once __DIR__ . '/../inc/header.php';
             </div>
         </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-6 col-xl-3">
         <div class="card module-stat-card module-stat-blue h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-calendar"></i></span>

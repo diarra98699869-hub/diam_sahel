@@ -80,7 +80,7 @@ require_once __DIR__ . '/../inc/header.php';
 <?php renderFlash(); ?>
 
 <div class="row g-3 mb-4">
-    <div class="<?= $canSeeBudget ? 'col-md-3' : 'col-md-4' ?>">
+    <div class="<?= $canSeeBudget ? 'col-6 col-xl-3' : 'col-6 col-md-4' ?>">
         <div class="card module-stat-card module-stat-blue h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-folder"></i></span>
@@ -89,7 +89,7 @@ require_once __DIR__ . '/../inc/header.php';
             </div>
         </div>
     </div>
-    <div class="<?= $canSeeBudget ? 'col-md-3' : 'col-md-4' ?>">
+    <div class="<?= $canSeeBudget ? 'col-6 col-xl-3' : 'col-6 col-md-4' ?>">
         <div class="card module-stat-card module-stat-green h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-spinner"></i></span>
@@ -98,7 +98,7 @@ require_once __DIR__ . '/../inc/header.php';
             </div>
         </div>
     </div>
-    <div class="<?= $canSeeBudget ? 'col-md-3' : 'col-md-4' ?>">
+    <div class="<?= $canSeeBudget ? 'col-6 col-xl-3' : 'col-12 col-md-4' ?>">
         <div class="card module-stat-card module-stat-light h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-circle-check"></i></span>
@@ -108,7 +108,7 @@ require_once __DIR__ . '/../inc/header.php';
         </div>
     </div>
     <?php if ($canSeeBudget): ?>
-    <div class="col-md-3">
+    <div class="col-6 col-xl-3">
         <div class="card module-stat-card module-stat-blue h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-coins"></i></span>

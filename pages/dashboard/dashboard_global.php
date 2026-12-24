@@ -107,7 +107,7 @@ require_once __DIR__ . '/../../inc/header.php';
 
 <!-- Indicateurs globaux accessibles à tous les rôles -->
 <div class="row g-3 mb-4">
-    <div class="<?= $canSeeBudget ? 'col-md-3' : 'col-md-4' ?>">
+    <div class="<?= $canSeeBudget ? 'col-sm-6 col-xl-3' : 'col-sm-6 col-md-4' ?>">
         <div class="card module-stat-card module-stat-blue h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-folder-open"></i></span>
@@ -116,7 +116,7 @@ require_once __DIR__ . '/../../inc/header.php';
             </div>
         </div>
     </div>
-    <div class="<?= $canSeeBudget ? 'col-md-3' : 'col-md-4' ?>">
+    <div class="<?= $canSeeBudget ? 'col-sm-6 col-xl-3' : 'col-sm-6 col-md-4' ?>">
         <div class="card module-stat-card module-stat-green h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-users"></i></span>
@@ -125,7 +125,7 @@ require_once __DIR__ . '/../../inc/header.php';
             </div>
         </div>
     </div>
-    <div class="<?= $canSeeBudget ? 'col-md-3' : 'col-md-4' ?>">
+    <div class="<?= $canSeeBudget ? 'col-sm-6 col-xl-3' : 'col-12 col-md-4' ?>">
         <div class="card module-stat-card module-stat-blue h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-chart-line"></i></span>
@@ -135,7 +135,7 @@ require_once __DIR__ . '/../../inc/header.php';
         </div>
     </div>
     <?php if ($canSeeBudget): ?>
-    <div class="col-md-3">
+    <div class="col-sm-6 col-xl-3">
         <div class="card module-stat-card module-stat-green h-100">
             <div class="card-body">
                 <span class="module-stat-icon"><i class="fas fa-coins"></i></span>

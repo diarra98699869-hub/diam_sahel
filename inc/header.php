@@ -45,10 +45,15 @@ $ariaCurrent = static fn(string $needle): string => str_contains($currentPath, $
 <?php if ($isLoggedIn): ?>
 <div class="app-layout">
     <aside class="app-sidebar" id="appSidebar" aria-label="Navigation principale">
-        <a class="sidebar-brand" href="<?= $baseUrl ?>/pages/dashboard/dashboard_global.php">
-            <img src="<?= $baseUrl ?>/assets/img/Logo%20de%20Diam-Sahel.jpg" alt="Logo Diam Sahel">
-            <span><strong>DIAM-SAHEL</strong><small>Gestion intégrée</small></span>
-        </a>
+        <div class="sidebar-head-row">
+            <a class="sidebar-brand" href="<?= $baseUrl ?>/pages/dashboard/dashboard_global.php">
+                <img src="<?= $baseUrl ?>/assets/img/Logo%20de%20Diam-Sahel.jpg" alt="Logo Diam Sahel">
+                <span><strong>DIAM-SAHEL</strong><small>Gestion intégrée</small></span>
+            </a>
+            <button type="button" class="sidebar-close-btn" data-sidebar-close aria-label="Fermer le menu">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
         <div class="sidebar-section-label">ESPACE DE TRAVAIL</div>
         <nav class="sidebar-nav">
             <a class="sidebar-link <?= $isActive('/pages/dashboard/') ? 'active' : '' ?>"<?= $ariaCurrent('/pages/dashboard/') ?> href="<?= $baseUrl ?>/pages/dashboard/dashboard_global.php">

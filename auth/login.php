@@ -315,9 +315,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             font-weight: 500;
         }
         @media (max-width: 900px) {
-            .login-wrapper { flex-direction: column; }
-            .login-left { flex: none; padding: 40px; }
-            .login-right { padding: 40px; }
+            .main-container { padding: 20px 14px; }
+            .login-wrapper { flex-direction: column; min-height: auto; border-radius: 18px; }
+            .login-left { flex: none; padding: 30px 26px; }
+            .login-left h1 { font-size: 30px; margin-bottom: 14px; }
+            .login-left p { font-size: 15px; margin-bottom: 20px; max-width: none; }
+            .logo-box { width: 80px; height: 80px; margin-bottom: 16px; }
+            .login-right { padding: 32px 26px; }
+            .login-right h2 { font-size: 26px; }
+        }
+        @media (max-width: 575.98px) {
+            .topbar { padding: 10px 16px; font-size: 19px; }
+            .topbar img { width: 38px; height: 38px; }
+            .main-container { padding: 14px 10px; align-items: flex-start; }
+            .login-left { padding: 22px 20px; }
+            .login-left h1 { font-size: 24px; }
+            .login-left .login-feature, .login-left small { display: none; }
+            .login-left p { margin-bottom: 0; font-size: 14px; }
+            .login-right { padding: 24px 20px; }
+            .login-right h2 { font-size: 23px; }
+            .login-right p.sub { font-size: 14px; margin-bottom: 20px; }
+            .login-right label { font-size: 14px; }
+            .login-right input, .password-box input { padding: 13px 14px; font-size: 15px; }
+            .login-submit { padding: 14px; font-size: 15px; }
         }
     </style>
 </head>
