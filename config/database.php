@@ -1,7 +1,8 @@
 <?php
 /**
- * Configuration de la base de données SQLite - DIAM-SAHEL
- * Compatible hébergement mutualisé (o2switch) et développement local.
+ * Configuration de la base de données - DIAM-SAHEL
+ * Supporte automatiquement MySQL (o2switch via config/config.local.php ou variables d'environnement)
+ * et SQLite en fallback local.
  */
 
 $appDebug = getenv('APP_DEBUG') === '1';
@@ -12,13 +13,61 @@ ini_set('log_errors', '1');
 define('DB_DIR', dirname(__DIR__) . '/database');
 define('DB_PATH', getenv('DB_PATH') ?: (DB_DIR . '/diam_sahel.sqlite'));
 
-function getDbConnection(): PDO {
-    static $pdo = null;
-    if ($pdo === null) {
-        if (!is_dir(DB_DIR)) {
-            mkdir(DB_DIR, 0755, true);
+function getDbConfig(): array
+{
+    $localConfigFile = __DIR__ . '/config.local.php';
+    if (is_file($localConfigFile)) {
+        $cfg = require $localConfigFile;
+        if (is_array($cfg)) {
+            return $cfg;
         }
-        try {
+    }
+
+    if (getenv('DB_NAME')) {
+        return [
+            'driver' => getenv('DB_DRIVER') ?: 'mysql',
+            'host'   => getenv('DB_HOST') ?: 'localhost',
+            'dbname' => getenv('DB_NAME'),
+            'user'   => getenv('DB_USER') ?: 'root',
+            'pass'   => getenv('DB_PASS') ?: '',
+        ];
+    }
+
+    return ['driver' => 'sqlite'];
+}
+
+function getDbConnection(): PDO
+{
+    static $pdo = null;
+    if ($pdo !== null) {
+        return $pdo;
+    }
+
+    $cfg = getDbConfig();
+    $driver = strtolower((string) ($cfg['driver'] ?? 'sqlite'));
+
+    try {
+        if ($driver === 'mysql') {
+            $host   = $cfg['host'] ?? 'localhost';
+            $dbname = $cfg['dbname'] ?? '';
+            $user   = $cfg['user'] ?? '';
+            $pass   = $cfg['pass'] ?? '';
+
+            $pdo = new PDO(
+                "mysql:host={$host};dbname={$dbname};charset=utf8mb4",
+                $user,
+                $pass,
+                [
+                    PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES   => false,
+                ]
+            );
+            initializeMysqlSchema($pdo);
+        } else {
+            if (!is_dir(DB_DIR)) {
+                mkdir(DB_DIR, 0755, true);
+            }
             $pdo = new PDO(
                 'sqlite:' . DB_PATH,
                 null,
@@ -32,17 +81,257 @@ function getDbConnection(): PDO {
             $pdo->exec('PRAGMA foreign_keys = ON;');
             $pdo->exec('PRAGMA journal_mode = WAL;');
             $pdo->exec('PRAGMA busy_timeout = 5000;');
-            initializeDatabaseSchema($pdo);
-        } catch (PDOException $e) {
-            error_log('Erreur SQLite DIAM-SAHEL : ' . $e->getMessage());
-            http_response_code(500);
-            die('Erreur de connexion à la base de données. Veuillez contacter l\'administratrice.');
+            initializeSqliteSchema($pdo);
         }
+
+        seedInitialDataIfEmpty($pdo);
+    } catch (PDOException $e) {
+        error_log('Erreur DB DIAM-SAHEL (' . $driver . ') : ' . $e->getMessage());
+        http_response_code(500);
+        die('Erreur de connexion à la base de données. Veuillez contacter l\'administratrice.');
     }
+
     return $pdo;
 }
 
-function initializeDatabaseSchema(PDO $pdo): void
+function initializeMysqlSchema(PDO $pdo): void
+{
+    static $initialized = false;
+    if ($initialized) {
+        return;
+    }
+    $initialized = true;
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS utilisateur (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            nom VARCHAR(120) NOT NULL,
+            email VARCHAR(150) NOT NULL UNIQUE,
+            username VARCHAR(100) NULL,
+            password_hash VARCHAR(255) NOT NULL,
+            role VARCHAR(50) NOT NULL DEFAULT 'agent',
+            zone VARCHAR(100) NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS utilisateur_role (
+            user_id INT NOT NULL,
+            role VARCHAR(50) NOT NULL,
+            PRIMARY KEY (user_id, role),
+            CONSTRAINT fk_utilisateur_role_user FOREIGN KEY (user_id)
+                REFERENCES utilisateur(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS projet (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            nom VARCHAR(160) NOT NULL,
+            description TEXT NULL,
+            zone VARCHAR(100) NULL,
+            budget DECIMAL(14,2) DEFAULT 0,
+            statut VARCHAR(30) NOT NULL DEFAULT 'en_cours',
+            date_debut DATE NULL,
+            date_fin DATE NULL,
+            bailleur VARCHAR(150) NULL,
+            document VARCHAR(255) NULL,
+            chef_projet_id INT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_projet_chef FOREIGN KEY (chef_projet_id)
+                REFERENCES utilisateur(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS activite (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            titre VARCHAR(180) NOT NULL,
+            description TEXT NULL,
+            projet_id INT NULL,
+            assigne_a INT NULL,
+            date_echeance DATE NULL,
+            statut VARCHAR(30) NOT NULL DEFAULT 'non_demarre',
+            priorite VARCHAR(30) DEFAULT 'moyenne',
+            avancement INT DEFAULT 0,
+            budget DECIMAL(14,2) DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_activite_projet FOREIGN KEY (projet_id)
+                REFERENCES projet(id) ON DELETE SET NULL,
+            CONSTRAINT fk_activite_user FOREIGN KEY (assigne_a)
+                REFERENCES utilisateur(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS sous_activite (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            activite_id INT NOT NULL,
+            titre VARCHAR(180) NOT NULL,
+            assigne_a INT NULL,
+            date_echeance DATE NULL,
+            cout_estime DECIMAL(14,2) DEFAULT 0,
+            statut VARCHAR(30) NOT NULL DEFAULT 'non_demarre',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_sous_activite_parent FOREIGN KEY (activite_id)
+                REFERENCES activite(id) ON DELETE CASCADE,
+            CONSTRAINT fk_sous_activite_user FOREIGN KEY (assigne_a)
+                REFERENCES utilisateur(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS activite_commentaire (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            activite_id INT NOT NULL,
+            user_id INT NULL,
+            type VARCHAR(30) NOT NULL DEFAULT 'commentaire',
+            contenu TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_comment_activite FOREIGN KEY (activite_id)
+                REFERENCES activite(id) ON DELETE CASCADE,
+            CONSTRAINT fk_comment_user FOREIGN KEY (user_id)
+                REFERENCES utilisateur(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS membre_projet (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            projet_id INT NOT NULL,
+            user_id INT NOT NULL,
+            role_projet VARCHAR(50) NOT NULL DEFAULT 'agent',
+            date_affectation TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_membre_projet FOREIGN KEY (projet_id)
+                REFERENCES projet(id) ON DELETE CASCADE,
+            CONSTRAINT fk_membre_user FOREIGN KEY (user_id)
+                REFERENCES utilisateur(id) ON DELETE CASCADE,
+            UNIQUE KEY unique_membre (projet_id, user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS proposition (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            titre VARCHAR(180) NOT NULL,
+            description TEXT NOT NULL,
+            type VARCHAR(30) NOT NULL DEFAULT 'projet',
+            budget DECIMAL(14,2) DEFAULT 0,
+            bailleur VARCHAR(150) NULL,
+            zone VARCHAR(100) NULL,
+            statut VARCHAR(30) NOT NULL DEFAULT 'en_attente',
+            propose_par INT NOT NULL,
+            date_creation TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_proposition_user FOREIGN KEY (propose_par)
+                REFERENCES utilisateur(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS depense (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            projet_id INT NULL,
+            libelle VARCHAR(200) NOT NULL,
+            montant DECIMAL(14,2) NOT NULL DEFAULT 0,
+            date_depense DATE NULL,
+            categorie VARCHAR(50) NOT NULL DEFAULT 'autre',
+            justificatif VARCHAR(255) NULL,
+            saisi_par INT NULL,
+            statut VARCHAR(30) NOT NULL DEFAULT 'en_attente',
+            valide_par INT NULL,
+            date_validation DATETIME NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_depense_projet FOREIGN KEY (projet_id)
+                REFERENCES projet(id) ON DELETE SET NULL,
+            CONSTRAINT fk_depense_user FOREIGN KEY (saisi_par)
+                REFERENCES utilisateur(id) ON DELETE SET NULL,
+            CONSTRAINT fk_depense_validateur FOREIGN KEY (valide_par)
+                REFERENCES utilisateur(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS budget (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            projet_id INT NOT NULL UNIQUE,
+            previsionnel DECIMAL(14,2) NOT NULL DEFAULT 0,
+            engage DECIMAL(14,2) NOT NULL DEFAULT 0,
+            liquide DECIMAL(14,2) NOT NULL DEFAULT 0,
+            devise VARCHAR(10) DEFAULT 'FCFA',
+            annee INT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            CONSTRAINT fk_budget_projet FOREIGN KEY (projet_id)
+                REFERENCES projet(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS logistique_besoin (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            projet_id INT NULL,
+            titre VARCHAR(180) NOT NULL,
+            description TEXT NULL,
+            quantite INT NOT NULL DEFAULT 1,
+            statut VARCHAR(30) NOT NULL DEFAULT 'exprime',
+            transmis_finance TINYINT(1) NOT NULL DEFAULT 0,
+            demande_par INT NULL,
+            date_creation TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_logistique_projet FOREIGN KEY (projet_id)
+                REFERENCES projet(id) ON DELETE SET NULL,
+            CONSTRAINT fk_logistique_user FOREIGN KEY (demande_par)
+                REFERENCES utilisateur(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS incident (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            zone VARCHAR(120) NOT NULL,
+            description TEXT NOT NULL,
+            criticite VARCHAR(30) NOT NULL DEFAULT 'moyenne',
+            decision TEXT NULL,
+            signale_par INT NULL,
+            date_heure TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_incident_user FOREIGN KEY (signale_par)
+                REFERENCES utilisateur(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS notification (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            titre VARCHAR(150) NOT NULL,
+            message TEXT NOT NULL,
+            type VARCHAR(30) NOT NULL DEFAULT 'info',
+            lien VARCHAR(255) NULL,
+            lu TINYINT(1) DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_notification_user FOREIGN KEY (user_id)
+                REFERENCES utilisateur(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS journal_activites (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NULL,
+            action VARCHAR(255) NOT NULL,
+            table_concernee VARCHAR(100) NULL,
+            enregistrement_id INT NULL,
+            details TEXT NULL,
+            adresse_ip VARCHAR(45) NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_journal_user FOREIGN KEY (user_id)
+                REFERENCES utilisateur(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+}
+
+function initializeSqliteSchema(PDO $pdo): void
 {
     static $initialized = false;
     if ($initialized) {
@@ -257,8 +546,6 @@ function initializeDatabaseSchema(PDO $pdo): void
             FOREIGN KEY (user_id) REFERENCES utilisateur(id) ON DELETE SET NULL
         );
     ");
-
-    seedInitialDataIfEmpty($pdo);
 }
 
 function seedInitialDataIfEmpty(PDO $pdo): void
@@ -272,30 +559,20 @@ function seedInitialDataIfEmpty(PDO $pdo): void
     try {
         // 15 comptes utilisateurs officiels de DIAM-SAHEL
         $users = [
-            // 1. Administratrice (1)
             ['Fanta Dicko', 'cisseadja158@gmail.com', 'fanta.dicko', 'Maman123', 'administrateur', null],
-            // 2. PCA (1)
             ['Yaya Bamadio', 'yaya.bamadio@diam-sahel.org', 'yaya.bamadio', 'yaya78', 'pca', null],
-            // 3. Coordonnateur des programmes (1)
             ['Marc-JP Tessougué', 'marc-jp.tessougue@diamsahel.org', 'marc.tessougue', 'coordi-chef 1', 'coordinateur_programme', null],
-            // 4. RAF (1)
             ['Adiaratou Diarra', 'adjadiarra2020@gmail.com', 'adiaratou.diarra', 'Diarra14', 'responsable_financier', null],
-            // 5. Assistant financier (1)
             ['Modibo Kouyaté', 'kouyatemodibo234@gmail.com', 'modibo.kouyate', 'Diam finance', 'assistant_financier', null],
-            // 6. Chefs de projet (3)
             ['Mariam Touré', 'mariatour311@gmail.com', 'mariam.toure', 'Mira311', 'chef_projet', 'Sikasso'],
             ['Ayouba Ongoiba', 'ong_ay@yahoo.fr', 'ayouba.ongoiba', 'youbamopti', 'chef_projet', 'Mopti'],
             ['Abdoulaye Barakou', 'badiale2011@gmail.com', 'abdoulaye.barakou', 'GoundamDiré', 'chef_projet', 'Tombouctou'],
-            // 7. Responsable logistique (1)
             ['Alhassane Dicko', 'abrassanedicko@gmail.com', 'alhassane.dicko', 'DICKO25', 'logistique', null],
-            // 8. Responsable sécurité (1)
             ['Issa Kassogué', 'issakassogue5@gmail.com', 'issa.kassogue', 'KASS99', 'securite', null],
-            // 9. Mobilisateurs communautaires (4)
             ['Nouhoum Touré', 'tourenouhoum35@gmail.com', 'nouhoum.toure', '7915', 'assistant_projet', 'Mopti'],
             ['Adama Naparé', 'adamanapare86@gmail.com', 'adama.napare', 'mpti', 'assistant_projet', 'Mopti'],
             ['Moulaye Oumar Haïdara', 'moulaiyeoumarhaidara88@gmail.com', 'moulaye.haidara', 'MOBI123', 'assistant_projet', 'Tombouctou'],
             ['Souleymane Diarra', 'id771199@gmail.com', 'souleymane.diarra', '18SOUL', 'assistant_projet', 'Sikasso'],
-            // 10. Agent de terrain (1)
             ['Agent Terrain DIAM-SAHEL', 'agentdiam-sahel@gmail.com', 'agent.terrain', 'BMST', 'agent', 'Mopti'],
         ];
 
@@ -322,7 +599,6 @@ function seedInitialDataIfEmpty(PDO $pdo): void
             $userIds[$email] = $uid;
         }
 
-        // Projets initiaux DIAM-SAHEL (3 zones : Mopti, Tombouctou, Sikasso)
         $projects = [
             [
                 'Résilience Alimentaire et Sécurité Nutritionnelle',
@@ -364,14 +640,14 @@ function seedInitialDataIfEmpty(PDO $pdo): void
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $insertMembre = $pdo->prepare(
-            'INSERT OR IGNORE INTO membre_projet (projet_id, user_id, role_projet) VALUES (?, ?, ?)'
+            'INSERT INTO membre_projet (projet_id, user_id, role_projet) VALUES (?, ?, ?)'
         );
         $insertBudget = $pdo->prepare(
             'INSERT INTO budget (projet_id, previsionnel, engage, liquide, annee) VALUES (?, ?, ?, ?, 2026)'
         );
 
         $projectIds = [];
-        foreach ($projects as $idx => $p) {
+        foreach ($projects as $p) {
             $insertProj->execute($p);
             $pid = (int) $pdo->lastInsertId();
             $projectIds[] = $pid;
@@ -379,14 +655,12 @@ function seedInitialDataIfEmpty(PDO $pdo): void
             $insertBudget->execute([$pid, $p[3], round($p[3] * 0.45), round($p[3] * 0.25)]);
         }
 
-        // Affectations terrain
         $insertMembre->execute([$projectIds[0], $userIds['tourenouhoum35@gmail.com'], 'assistant_projet']);
         $insertMembre->execute([$projectIds[0], $userIds['adamanapare86@gmail.com'], 'assistant_projet']);
         $insertMembre->execute([$projectIds[0], $userIds['agentdiam-sahel@gmail.com'], 'agent']);
         $insertMembre->execute([$projectIds[1], $userIds['moulaiyeoumarhaidara88@gmail.com'], 'assistant_projet']);
         $insertMembre->execute([$projectIds[2], $userIds['id771199@gmail.com'], 'assistant_projet']);
 
-        // Activités initiales
         $insertAct = $pdo->prepare(
             'INSERT INTO activite (titre, description, projet_id, assigne_a, date_echeance, statut, priorite, avancement, budget)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
@@ -403,7 +677,6 @@ function seedInitialDataIfEmpty(PDO $pdo): void
             $insertAct->execute($a);
         }
 
-        // Dépenses initiales
         $insertDep = $pdo->prepare(
             'INSERT INTO depense (projet_id, libelle, montant, date_depense, categorie, saisi_par, statut, valide_par)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
@@ -411,7 +684,6 @@ function seedInitialDataIfEmpty(PDO $pdo): void
         $insertDep->execute([$projectIds[0], 'Achat de semences et outils maraîchers', 4200000, '2026-04-10', 'materiel', $userIds['kouyatemodibo234@gmail.com'], 'valide', $userIds['adjadiarra2020@gmail.com']]);
         $insertDep->execute([$projectIds[1], 'Transport matériel de forage vers Goundam', 1850000, '2026-05-05', 'logistique', $userIds['kouyatemodibo234@gmail.com'], 'en_attente', null]);
 
-        // Besoin logistique initial
         $pdo->prepare(
             'INSERT INTO logistique_besoin (projet_id, titre, description, quantite, statut, transmis_finance, demande_par)
              VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -425,7 +697,6 @@ function seedInitialDataIfEmpty(PDO $pdo): void
             $userIds['abrassanedicko@gmail.com'],
         ]);
 
-        // Incident de sécurité initial
         $pdo->prepare(
             'INSERT INTO incident (zone, description, criticite, decision, signale_par)
              VALUES (?, ?, ?, ?, ?)'
@@ -444,8 +715,7 @@ function seedInitialDataIfEmpty(PDO $pdo): void
     }
 }
 
-function getConnection(): PDO {
+function getConnection(): PDO
+{
     return getDbConnection();
 }
-
-$pdo = getConnection();

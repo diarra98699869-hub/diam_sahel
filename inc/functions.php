@@ -482,7 +482,11 @@ function getTotalBudgetAmount(): float {
 function getThisMonthExpenseAmount(): float {
     try {
         $db = getDbConnection();
-        $stmt = $db->query("SELECT COALESCE(SUM(montant), 0) FROM depense WHERE strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')");
+        if ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            $stmt = $db->query("SELECT COALESCE(SUM(montant), 0) FROM depense WHERE strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')");
+        } else {
+            $stmt = $db->query("SELECT COALESCE(SUM(montant), 0) FROM depense WHERE MONTH(created_at) = MONTH(CURRENT_DATE) AND YEAR(created_at) = YEAR(CURRENT_DATE)");
+        }
         return (float) $stmt->fetchColumn();
     } catch (Throwable $e) {
         return 0.0;

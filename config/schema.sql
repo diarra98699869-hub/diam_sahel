@@ -1,4 +1,4 @@
-﻿-- Schéma SQLite officiel de l'application DIAM-SAHEL
+-- Schéma SQLite officiel de l'application DIAM-SAHEL
 -- Initialisé automatiquement au premier lancement par config/database.php
 
 PRAGMA foreign_keys = ON;

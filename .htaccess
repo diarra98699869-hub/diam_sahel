@@ -2,11 +2,17 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # Forcer HTTPS en production sur o2switch (diam-sahel.danayaplus.com)
+    RewriteCond %{HTTP_HOST} ^diam-sahel\.danayaplus\.com$ [NC]
+    RewriteCond %{HTTPS} !=on
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
     # Bloquer l'accès direct aux dossiers et fichiers sensibles
     RewriteRule ^(database|sessions|config)/ - [F,L]
-    RewriteRule \.(sqlite|sqlite3|db|sql|env|log|md)$ - [F,L]
+    RewriteRule \.(sqlite|sqlite3|db|sql|env|log|md|yml)$ - [F,L]
 </IfModule>
 
-<FilesMatch "\.(sqlite|sqlite3|db|sql|env|log)$">
+<FilesMatch "\.(sqlite|sqlite3|db|sql|env|log|yml)$">
     Require all denied
 </FilesMatch>

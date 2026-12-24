@@ -43,9 +43,13 @@ if ($action === 'valider') {
             ]);
             $newProjId = (int) $db->lastInsertId();
 
-            // Affecter le chef de projet auteur au nouveau projet
-            $db->prepare("INSERT OR IGNORE INTO membre_projet (projet_id, user_id, role_projet) VALUES (?, ?, 'chef_projet')")
-               ->execute([$newProjId, (int) $proposition['propose_par']]);
+            // Affecter le chef de projet auteur au nouveau projet (compatible MySQL & SQLite)
+            $checkMembre = $db->prepare('SELECT id FROM membre_projet WHERE projet_id = ? AND user_id = ?');
+            $checkMembre->execute([$newProjId, (int) $proposition['propose_par']]);
+            if (!$checkMembre->fetch()) {
+                $db->prepare("INSERT INTO membre_projet (projet_id, user_id, role_projet) VALUES (?, ?, 'chef_projet')")
+                   ->execute([$newProjId, (int) $proposition['propose_par']]);
+            }
         } elseif ($proposition['type'] === 'activite') {
             $stmtAct = $db->prepare(
                 "INSERT INTO activite (titre, description, assigne_a, budget, statut, created_at)

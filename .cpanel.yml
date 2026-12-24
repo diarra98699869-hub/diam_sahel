@@ -1,0 +1,7 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/vuxe8870/diam-sahel.danayaplus.com/
+    - /bin/mkdir -p $DEPLOYPATH/database $DEPLOYPATH/sessions $DEPLOYPATH/uploads
+    - /bin/rsync -av --exclude='.git' --exclude='.gitignore' --exclude='.cpanel.yml' --exclude='config/config.local.php' --exclude='database/*.sqlite*' --exclude='sessions/*' --exclude='uploads/*' ./ $DEPLOYPATH
+    - /bin/chmod 755 $DEPLOYPATH/database $DEPLOYPATH/sessions $DEPLOYPATH/uploads

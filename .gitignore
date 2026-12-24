@@ -5,6 +5,7 @@
 /database/*.sqlite-shm
 /uploads/*
 !/uploads/.htaccess
+/config/config.local.php
 .env
 *.log
 .DS_Store
