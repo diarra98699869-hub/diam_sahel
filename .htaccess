@@ -1,0 +1,12 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Bloquer l'accès direct aux dossiers et fichiers sensibles
+    RewriteRule ^(database|sessions|config)/ - [F,L]
+    RewriteRule \.(sqlite|sqlite3|db|sql|env|log|md)$ - [F,L]
+</IfModule>
+
+<FilesMatch "\.(sqlite|sqlite3|db|sql|env|log)$">
+    Require all denied
+</FilesMatch>
