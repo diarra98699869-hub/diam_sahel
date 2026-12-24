@@ -235,7 +235,7 @@ function getAllowedRolesForPath(?string $path = null): array {
     }
 
     if (str_contains($path, '/journal/')) {
-        return ['administrateur'];
+        return ['administrateur', 'coordinateur_programme'];
     }
 
     return $allRoles;

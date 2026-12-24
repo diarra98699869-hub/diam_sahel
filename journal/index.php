@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../inc/check_auth.php';
-requireRole(['administrateur']);
+requireRole(['administrateur', 'coordinateur_programme']);
 
 $db = getDbConnection();
 
@@ -16,7 +16,7 @@ require_once __DIR__ . '/../inc/header.php';
     <div class="module-title-block">
         <span class="module-eyebrow">Audit & Traçabilité</span>
         <h2><span class="module-title-icon"><i class="fas fa-history"></i></span> Journal d'audit</h2>
-        <p>Enregistrement des actions sensibles (date, heure, utilisateur, adresse IP) — réservé à l'Administratrice.</p>
+        <p>Enregistrement des actions sensibles (date, heure, utilisateur, adresse IP) — consultation en lecture seule.</p>
     </div>
 </div>
 

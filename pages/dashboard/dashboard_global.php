@@ -83,7 +83,7 @@ if (canAccessPath($userRoles, '/securite/liste.php')) {
 if (canAccessPath($userRoles, '/journal/index.php')) {
     $quickLinks[] = [
         'title' => 'Journal d\'audit',
-        'desc'  => 'Traçabilité des actions sensibles et adresses IP (Administratrice)',
+        'desc'  => 'Traçabilité des actions sensibles, utilisateurs et adresses IP',
         'url'   => appUrl('journal/index.php'),
         'icon'  => 'fa-history',
         'color' => 'dark',
