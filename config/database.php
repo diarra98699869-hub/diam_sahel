@@ -63,7 +63,15 @@ function getDbConnection(): PDO
                     PDO::ATTR_EMULATE_PREPARES   => false,
                 ]
             );
-            initializeMysqlSchema($pdo);
+            $schemaFlag = DB_DIR . '/.schema_ready_mysql';
+            if (!is_file($schemaFlag)) {
+                initializeMysqlSchema($pdo);
+                seedInitialDataIfEmpty($pdo);
+                if (!is_dir(DB_DIR)) {
+                    @mkdir(DB_DIR, 0755, true);
+                }
+                @file_put_contents($schemaFlag, date('c'));
+            }
         } else {
             if (!is_dir(DB_DIR)) {
                 mkdir(DB_DIR, 0755, true);
@@ -81,10 +89,13 @@ function getDbConnection(): PDO
             $pdo->exec('PRAGMA foreign_keys = ON;');
             $pdo->exec('PRAGMA journal_mode = WAL;');
             $pdo->exec('PRAGMA busy_timeout = 5000;');
-            initializeSqliteSchema($pdo);
+            $schemaFlag = DB_DIR . '/.schema_ready_sqlite';
+            if (!is_file($schemaFlag)) {
+                initializeSqliteSchema($pdo);
+                seedInitialDataIfEmpty($pdo);
+                @file_put_contents($schemaFlag, date('c'));
+            }
         }
-
-        seedInitialDataIfEmpty($pdo);
     } catch (PDOException $e) {
         error_log('Erreur DB DIAM-SAHEL (' . $driver . ') : ' . $e->getMessage());
         http_response_code(500);

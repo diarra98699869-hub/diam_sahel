@@ -3,6 +3,7 @@
 /database/*.sqlite
 /database/*.sqlite-wal
 /database/*.sqlite-shm
+/database/.schema_ready_*
 /uploads/*
 !/uploads/.htaccess
 /config/config.local.php
