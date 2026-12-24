@@ -32,6 +32,35 @@
 			closeSidebar();
 		}
 	});
+	// Swipe gauche pour fermer le drawer mobile
+	let touchStartX = 0;
+	sidebar.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+	sidebar.addEventListener('touchend', (e) => {
+		if (touchStartX - e.changedTouches[0].screenX > 60 && sidebar.classList.contains('is-open')) {
+			closeSidebar();
+		}
+	}, { passive: true });
+})();
+
+// Transformation automatique des tableaux en cartes mobiles responsives (<= 767px)
+(() => {
+	document.querySelectorAll('.app-content table.table').forEach((table) => {
+		const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent.trim());
+		if (!headers.length) return;
+		table.classList.add('table-mobile-cards');
+		table.querySelectorAll('tbody tr').forEach((tr) => {
+			const cells = Array.from(tr.children);
+			if (cells.length === 1 && cells[0].hasAttribute('colspan')) {
+				tr.classList.add('table-empty-row');
+				return;
+			}
+			cells.forEach((td, idx) => {
+				if (headers[idx] && !td.hasAttribute('data-label')) {
+					td.setAttribute('data-label', headers[idx]);
+				}
+			});
+		});
+	});
 })();
 </script>
 </body>
