@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../inc/check_auth.php';
-requireRole(['coordinateur_programme']);
+requireRole(['administrateur', 'coordinateur_programme']);
 
 $db = getDbConnection();
 $projects = $db->query('SELECT id, nom FROM projet ORDER BY nom ASC')->fetchAll();

@@ -27,8 +27,9 @@ if (!$projet) {
 }
 
 $userRoles = getUserRoles();
-$canEdit      = in_array('coordinateur_programme', $userRoles, true);
-$canAffect    = in_array('coordinateur_programme', $userRoles, true);
+$canEdit      = (bool) array_intersect($userRoles, ['administrateur', 'coordinateur_programme']);
+$canDelete    = (bool) array_intersect($userRoles, ['administrateur', 'coordinateur_programme']);
+$canAffect    = (bool) array_intersect($userRoles, ['administrateur', 'coordinateur_programme']);
 $canSeeBudget = canViewGlobalBudget($userRoles);
 
 $stmtMembres = $db->prepare('SELECT u.*, mp.role_projet FROM utilisateur u JOIN membre_projet mp ON mp.user_id = u.id WHERE mp.projet_id = :pid ORDER BY u.nom ASC');
@@ -54,6 +55,9 @@ require_once __DIR__ . '/../inc/header.php';
             <?php endif; ?>
             <?php if ($canEdit): ?>
                 <a href="modifier.php?id=<?= $id ?>" class="btn btn-dark"><i class="fas fa-pen"></i> Modifier</a>
+            <?php endif; ?>
+            <?php if ($canDelete): ?>
+                <a href="supprimer.php?id=<?= $id ?>" class="btn btn-outline-danger"><i class="fas fa-trash"></i> Supprimer</a>
             <?php endif; ?>
             <a href="liste.php" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Retour</a>
         </div>

@@ -147,7 +147,7 @@ function getAllowedRolesForPath(?string $path = null): array {
     $allRoles = array_keys(getAvailableRoles());
 
     $financeRoles = ['administrateur', 'pca', 'coordinateur_programme', 'responsable_financier', 'assistant_financier'];
-    $fieldRoles   = ['coordinateur_programme', 'chef_projet', 'assistant_projet', 'agent'];
+    $fieldRoles   = ['administrateur', 'coordinateur_programme', 'chef_projet', 'assistant_projet', 'agent'];
 
     if (str_contains($path, '/auth/') || $path === '/index.php' || str_ends_with($path, '/diam_sahel/index.php')) {
         return [];
@@ -159,10 +159,7 @@ function getAllowedRolesForPath(?string $path = null): array {
 
     if (str_contains($path, '/projets/')) {
         $file = basename($path);
-        if (in_array($file, ['ajouter.php', 'modifier.php', 'affecter.php'], true)) {
-            return ['coordinateur_programme'];
-        }
-        if ($file === 'supprimer.php') {
+        if (in_array($file, ['ajouter.php', 'modifier.php', 'affecter.php', 'supprimer.php'], true)) {
             return ['administrateur', 'coordinateur_programme'];
         }
         if ($file === 'proposer.php') {
@@ -174,10 +171,10 @@ function getAllowedRolesForPath(?string $path = null): array {
     if (str_contains($path, '/activites/')) {
         $file = basename($path);
         if (in_array($file, ['ajouter.php', 'supprimer.php'], true)) {
-            return ['coordinateur_programme'];
+            return ['administrateur', 'coordinateur_programme'];
         }
         if (in_array($file, ['modifier.php', 'affecter.php'], true)) {
-            return ['coordinateur_programme', 'chef_projet'];
+            return ['administrateur', 'coordinateur_programme', 'chef_projet'];
         }
         if (in_array($file, ['ajouter_sous_activite.php', 'modifier_sous_activite.php'], true)) {
             return $fieldRoles;

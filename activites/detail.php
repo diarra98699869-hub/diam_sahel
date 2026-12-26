@@ -21,9 +21,10 @@ if (!$activite || !canAccessActivity($activite)) {
 }
 
 $userRoles    = getUserRoles();
-$canEdit      = (bool) array_intersect($userRoles, ['coordinateur_programme', 'chef_projet']);
-$canAffect    = (bool) array_intersect($userRoles, ['coordinateur_programme', 'chef_projet']);
-$canTrack     = (bool) array_intersect($userRoles, ['coordinateur_programme', 'chef_projet', 'assistant_projet', 'agent']);
+$canEdit      = (bool) array_intersect($userRoles, ['administrateur', 'coordinateur_programme', 'chef_projet']);
+$canDelete    = (bool) array_intersect($userRoles, ['administrateur', 'coordinateur_programme']);
+$canAffect    = (bool) array_intersect($userRoles, ['administrateur', 'coordinateur_programme', 'chef_projet']);
+$canTrack     = (bool) array_intersect($userRoles, ['administrateur', 'coordinateur_programme', 'chef_projet', 'assistant_projet', 'agent']);
 $canReport    = (bool) array_intersect($userRoles, ['chef_projet', 'assistant_projet', 'agent']);
 $canSeeBudget = canViewGlobalBudget($userRoles);
 
@@ -106,6 +107,9 @@ require_once __DIR__ . '/../inc/header.php';
             <?php endif; ?>
             <?php if ($canEdit): ?>
                 <a href="modifier.php?id=<?= $id ?>" class="btn btn-dark"><i class="fas fa-pen"></i> Modifier</a>
+            <?php endif; ?>
+            <?php if ($canDelete): ?>
+                <a href="supprimer.php?id=<?= $id ?>" class="btn btn-outline-danger"><i class="fas fa-trash"></i> Supprimer</a>
             <?php endif; ?>
             <a href="liste.php" class="btn btn-outline-secondary"><i class="fas fa-arrow-left"></i> Retour</a>
         </div>

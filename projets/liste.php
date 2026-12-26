@@ -7,14 +7,16 @@ $userRoles = getUserRoles();
 $currentUser = getCurrentUser();
 $userZone = getUserZone();
 
+$isAdmin        = in_array('administrateur', $userRoles, true);
 $isCoordinateur = in_array('coordinateur_programme', $userRoles, true);
-$isChefProjet = in_array('chef_projet', $userRoles, true);
+$isChefProjet   = in_array('chef_projet', $userRoles, true);
 $isMobilisateur = in_array('assistant_projet', $userRoles, true);
-$canSeeBudget = canViewGlobalBudget($userRoles);
+$canSeeBudget   = canViewGlobalBudget($userRoles);
 
-$canCreate  = $isCoordinateur;
-$canEdit    = $isCoordinateur;
-$canAffect  = $isCoordinateur;
+$canCreate  = $isAdmin || $isCoordinateur;
+$canEdit    = $isAdmin || $isCoordinateur;
+$canDelete  = $isAdmin || $isCoordinateur;
+$canAffect  = $isAdmin || $isCoordinateur;
 $canPropose = $isChefProjet;
 
 $filterZone = trim((string) ($_GET['zone'] ?? ''));
@@ -176,6 +178,9 @@ require_once __DIR__ . '/../inc/header.php';
                                         <?php endif; ?>
                                         <?php if ($canEdit): ?>
                                             <a href="modifier.php?id=<?= (int) $projet['id'] ?>" class="btn btn-outline-warning" title="Modifier"><i class="fas fa-pen"></i></a>
+                                        <?php endif; ?>
+                                        <?php if ($canDelete): ?>
+                                            <a href="supprimer.php?id=<?= (int) $projet['id'] ?>" class="btn btn-outline-danger" title="Supprimer"><i class="fas fa-trash"></i></a>
                                         <?php endif; ?>
                                     </div>
                                 </td>

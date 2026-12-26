@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/../inc/check_auth.php';
-requireRole(['coordinateur_programme', 'chef_projet', 'assistant_projet', 'agent']);
+requireRole(['administrateur', 'coordinateur_programme', 'chef_projet', 'assistant_projet', 'agent']);
 
 $db = getDbConnection();
 $activite_id = isset($_GET['activite_id']) ? (int) $_GET['activite_id'] : 0;
